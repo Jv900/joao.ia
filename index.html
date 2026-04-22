@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="pt-br" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assistente João IA</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+  html, body { height: 100%; margin: 0; }
+  * { box-sizing: border-box; }
+  body { font-family: 'DM Sans', sans-serif; }
+
+  .chat-scroll::-webkit-scrollbar { width: 6px; }
+  .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+  .chat-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg-animate { animation: fadeUp 0.3s ease-out; }
+
+  @keyframes pulse-dot {
+    0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
+  .typing-dot { animation: pulse-dot 1.4s infinite; }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  .float-icon { animation: float 3s ease-in-out infinite; }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app-wrapper" class="h-full w-full flex flex-col overflow-hidden" style="background: #0c0c1d;"><!-- Header -->
+   <header id="app-header" class="flex items-center gap-3 px-5 py-4 border-b" style="background: #111128; border-color: #1e1e3f;">
+    <div class="float-icon flex items-center justify-center w-10 h-10 rounded-xl" style="background: #6d28d9;"><i data-lucide="bot" style="width:22px;height:22px;color:#e0d4f7;"></i>
+    </div>
+    <div>
+     <h1 id="header-title" class="text-lg font-bold leading-tight" style="color: #e0d4f7;">Assistente João IA</h1>
+     <p class="text-xs font-medium" style="color: #7c6fa0;">Online agora</p>
+    </div>
+   </header><!-- Chat Area -->
+   <div id="chat" class="flex-1 overflow-y-auto chat-scroll px-4 py-5 flex flex-col gap-3"><!-- Welcome message injected by JS -->
+   </div><!-- Input Area -->
+   <div class="px-4 py-3 border-t" style="background: #111128; border-color: #1e1e3f;">
+    <form id="chat-form" class="flex items-center gap-2"><input id="pergunta" type="text" autocomplete="off" class="flex-1 px-4 py-3 rounded-xl text-sm font-medium outline-none transition-all focus:ring-2" style="background: #1a1a3a; color: #e0d4f7; border: 1px solid #2a2a50; --tw-ring-color: #6d28d9;"> <button type="submit" id="send-btn" class="flex items-center justify-center w-11 h-11 rounded-xl transition-all hover:scale-105 active:scale-95" style="background: #6d28d9;"> <i data-lucide="send" style="width:18px;height:18px;color:#e0d4f7;"></i> </button>
+    </form>
+   </div>
+  </div>
+  <script>
+const defaultConfig = {
+  assistant_name: "Assistente João IA",
+  welcome_message: "Olá! Sou o João IA 🤖 Como posso te ajudar hoje?",
+  input_placeholder: "Digite sua pergunta...",
+  background_color: "#0c0c1d",
+  surface_color: "#111128",
+  text_color: "#e0d4f7",
+  primary_action_color: "#6d28d9",
+  secondary_action_color: "#7c6fa0",
+  font_family: "DM Sans",
+  font_size: 14
+};
+
+let config = { ...defaultConfig };
+let welcomeShown = false;
+
+function applyConfig(c) {
+  const bg = c.background_color || defaultConfig.background_color;
+  const sf = c.surface_color || defaultConfig.surface_color;
+  const tx = c.text_color || defaultConfig.text_color;
+  const pa = c.primary_action_color || defaultConfig.primary_action_color;
+  const sa = c.secondary_action_color || defaultConfig.secondary_action_color;
+  const ff = c.font_family || defaultConfig.font_family;
+  const fs = c.font_size || defaultConfig.font_size;
+
+  const wrapper = document.getElementById('app-wrapper');
+  wrapper.style.background = bg;
+  wrapper.style.fontFamily = `${ff}, DM Sans, sans-serif`;
+
+  const header = document.getElementById('app-header');
+  header.style.background = sf;
+  header.style.borderColor = mixColor(sf, '#ffffff', 0.08);
+
+  const title = document.getElementById('header-title');
+  title.textContent = c.assistant_name || defaultConfig.assistant_name;
+  title.style.color = tx;
+  title.style.fontSize = `${fs * 1.3}px`;
+
+  const subtitle = header.querySelector('p');
+  subtitle.style.color = sa;
+  subtitle.style.fontSize = `${fs * 0.8}px`;
+
+  const iconWrap = header.querySelector('.float-icon');
+  iconWrap.style.background = pa;
+
+  const input = document.getElementById('pergunta');
+  input.placeholder = c.input_placeholder || defaultConfig.input_placeholder;
+  input.style.background = mixColor(sf, '#ffffff', 0.05);
+  input.style.color = tx;
+  input.style.fontFamily = `${ff}, DM Sans, sans-serif`;
+  input.style.fontSize = `${fs}px`;
+  input.style.borderColor = mixColor(sf, '#ffffff', 0.1);
+
+  const inputArea = input.closest('.border-t');
+  inputArea.style.background = sf;
+  inputArea.style.borderColor = mixColor(sf, '#ffffff', 0.08);
+
+  const sendBtn = document.getElementById('send-btn');
+  sendBtn.style.background = pa;
+
+  // Update existing messages
+  document.querySelectorAll('.bot-msg').forEach(el => {
+    el.style.background = mixColor(sf, '#ffffff', 0.06);
+    el.style.color = tx;
+    el.style.fontSize = `${fs}px`;
+  });
+  document.querySelectorAll('.user-msg').forEach(el => {
+    el.style.background = pa;
+    el.style.color = '#fff';
+    el.style.fontSize = `${fs}px`;
+  });
+  document.querySelectorAll('.bot-label').forEach(el => {
+    el.style.color = sa;
+    el.style.fontSize = `${fs * 0.75}px`;
+  });
+
+  if (!welcomeShown) {
+    welcomeShown = true;
+    addBotMsg(c.welcome_message || defaultConfig.welcome_message);
+  }
+}
+
+function mixColor(base, mix, amount) {
+  // Simple color mix for border/surface variations
+  const b = hexToRgb(base), m = hexToRgb(mix);
+  if (!b || !m) return base;
+  const r = Math.round(b.r + (m.r - b.r) * amount);
+  const g = Math.round(b.g + (m.g - b.g) * amount);
+  const bl = Math.round(b.b + (m.b - b.b) * amount);
+  return `rgb(${r},${g},${bl})`;
+}
+
+function hexToRgb(hex) {
+  hex = hex.replace('#', '');
+  if (hex.length === 3) hex = hex.split('').map(c => c+c).join('');
+  const n = parseInt(hex, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function addBotMsg(text) {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-animate flex flex-col items-start gap-1';
+
+  const label = document.createElement('span');
+  label.className = 'bot-label text-xs font-medium ml-1';
+  label.style.color = config.secondary_action_color || defaultConfig.secondary_action_color;
+  label.style.fontSize = `${(config.font_size || defaultConfig.font_size) * 0.75}px`;
+  label.textContent = config.assistant_name || defaultConfig.assistant_name;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bot-msg px-4 py-3 rounded-2xl rounded-tl-sm max-w-[85%] leading-relaxed';
+  const sf = config.surface_color || defaultConfig.surface_color;
+  bubble.style.background = mixColor(sf, '#ffffff', 0.06);
+  bubble.style.color = config.text_color || defaultConfig.text_color;
+  bubble.style.fontSize = `${config.font_size || defaultConfig.font_size}px`;
+  bubble.style.fontFamily = `${config.font_family || defaultConfig.font_family}, DM Sans, sans-serif`;
+  bubble.textContent = text;
+
+  wrap.appendChild(label);
+  wrap.appendChild(bubble);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addUserMsg(text) {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-animate flex flex-col items-end';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'user-msg px-4 py-3 rounded-2xl rounded-tr-sm max-w-[85%] leading-relaxed font-medium';
+  bubble.style.background = config.primary_action_color || defaultConfig.primary_action_color;
+  bubble.style.color = '#ffffff';
+  bubble.style.fontSize = `${config.font_size || defaultConfig.font_size}px`;
+  bubble.style.fontFamily = `${config.font_family || defaultConfig.font_family}, DM Sans, sans-serif`;
+  bubble.textContent = text;
+
+  wrap.appendChild(bubble);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showTyping() {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.id = 'typing-indicator';
+  wrap.className = 'msg-animate flex flex-col items-start gap-1';
+
+  const label = document.createElement('span');
+  label.className = 'bot-label text-xs font-medium ml-1';
+  label.style.color = config.secondary_action_color || defaultConfig.secondary_action_color;
+  label.textContent = config.assistant_name || defaultConfig.assistant_name;
+
+  const dots = document.createElement('div');
+  dots.className = 'flex items-center gap-1.5 px-4 py-3 rounded-2xl rounded-tl-sm';
+  const sf = config.surface_color || defaultConfig.surface_color;
+  dots.style.background = mixColor(sf, '#ffffff', 0.06);
+  for (let i = 0; i < 3; i++) {
+    const d = document.createElement('div');
+    d.className = 'typing-dot w-2 h-2 rounded-full';
+    d.style.background = config.primary_action_color || defaultConfig.primary_action_color;
+    dots.appendChild(d);
+  }
+
+  wrap.appendChild(label);
+  wrap.appendChild(dots);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function removeTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+function gerarResposta(p) {
+  p = p.toLowerCase().trim();
+  
+  // Remove acentos para busca
+  const pSemAcento = p.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  // ⭐ CÁLCULOS MATEMÁTICOS - PRIMEIRO PARA PRIORIDADE
+  if (/\d/.test(p)) {
+    let expressao = p.toLowerCase();
+    
+    // Remove tudo MENOS números, operadores e espaços ANTES de substituir
+    expressao = expressao.replace(/[^\d\+\-\*\/\.\(\)\s]/g, '');
+    
+    // AGORA substitui operadores por símbolos matemáticos
+    expressao = expressao.replace(/\s+dividido\s+por\s+/g, '/');
+    expressao = expressao.replace(/\s+vezes\s+/g, '*');
+    expressao = expressao.replace(/\s+mais\s+/g, '+');
+    expressao = expressao.replace(/\s+menos\s+/g, '-');
+    
+    // Remove espaços em branco restantes
+    expressao = expressao.replace(/\s+/g, '').trim();
+    
+    try { 
+      // Verifica se tem números E operadores matemáticos
+      if (expressao && /\d/.test(expressao) && /[\+\-\*\/]/.test(expressao)) {
+        const resultado = eval(expressao);
+        if (typeof resultado === 'number' && isFinite(resultado)) {
+          return `O resultado é: **${resultado}** 🧮`; 
+        }
+      }
+    } catch(e) {}
+  }
+
+  // Saudações
+  if (/\b(oi|ola|hey|eai|e ai|fala|salve|bom dia|boa tarde|boa noite|opa)\b/.test(pSemAcento))
+    return pick(["Olá! 👋 Como posso te ajudar hoje?", "E aí! Tudo certo? No que posso ajudar?", "Oi! Bem-vindo! 😊 O que você gostaria de fazer?"]);
+  
+  // Nome do assistente
+  if (/\b(seu nome|quem e voce|quem voce e|como se chama|qual seu nome|se chama o que)\b/.test(pSemAcento))
+    return `Sou o ${config.assistant_name || defaultConfig.assistant_name}! Um assistente aqui para te ajudar com qualquer coisa. 😊`;
+  
+  // Hora
+  if (/\b(hora|que horas|horas|que hora|tempo agora|agora)\b/.test(pSemAcento))
+    return "Agora são " + new Date().toLocaleTimeString('pt-BR') + " ⏰";
+  
+  // Data
+  if (/\b(data|que dia|qual dia|dia|hoje|data de hoje)\b/.test(pSemAcento))
+    return "Hoje é " + new Date().toLocaleDateString('pt-BR', { weekday:'long', year:'numeric', month:'long', day:'numeric' }) + " 📅";
+  
+  // Agradecimentos
+  if (/\b(obrigad|valeu|brigad|muito obrigad|thank|thanks|obg)\b/.test(pSemAcento))
+    return pick(["De nada! 😄 Precisando de mais algo?", "Por nada! Sempre aqui pra ajudar!", "Disponha! 🙏 Como posso te ajudar mais?", "Fico feliz em ajudar!"]);
+  
+  // Piadas
+  if (/\b(piada|engracad|me faz rir|conte uma piada|me conta uma piada|engraçad|humor|rir|risada)\b/.test(pSemAcento))
+    return pick([
+      "Por que o programador usa óculos? Porque não consegue C#! 😂",
+      "O que o café disse pro açúcar? Sem você minha vida é amarga! ☕",
+      "Como o matemático chama o neto? De log-log! 🤓",
+      "Qual é a fruta mais atlética? A melancia, porque ela rola! ⚽",
+      "Por que o livro de matemática se suicidou? Porque tinha muitos problemas! 📚😂",
+      "O que uma lampada disse pra outra? Watt?! 💡",
+      "Como você chama um peixe com três olhos? Fiiiish! 🐟"
+    ]);
+  
+  // Como funciona / sobre a IA
+  if (/\b(como voce funciona|como funciona|como trabalha|seu funcionamento|como voce foi feito|como voce foi criado)\b/.test(pSemAcento))
+    return "Eu sou um assistente de IA treinado para entender e responder suas perguntas de forma útil e conversacional. Trabalho com padrões de linguagem para dar respostas relevantes. Posso ajudar com quase tudo - desde responder perguntas até conversar sobre diversos tópicos! 🧠";
+
+  // Tecnologia e programação
+  if (/\b(programacao|programar|codigo|javascript|html|css|python|java|desenvolvimento|dev|app|website|frontend|backend|fullstack)\b/.test(pSemAcento))
+    return pick([
+      "Programação é incrível! 💻 Qual linguagem você prefere usar ou está aprendendo?",
+      "JavaScript, Python, Java... tem tantas linguagens legais! Qual é a sua favorita? 🚀",
+      "Desenvolvimento de software é uma verdadeira arte! 🎨 Você está trabalhando em algum projeto interessante no momento?",
+      "O universo tech é enorme! Desde frontend até backend, sempre tem algo novo para aprender. Qual área te atrai mais? 🌐",
+      "Adorei! Fale-me mais sobre seu projeto. Qual stack você está usando? 🛠️"
+    ]);
+
+  // Clima e tempo
+  if (/\b(clima|tempo|chuva|sol|temperatura|previsao|ensolarado|nublado|chovendo|quente|frio|umidade)\b/.test(pSemAcento))
+    return pick([
+      "Infelizmente não consigo prever o tempo com precisão 🌤️ Mas você pode checar um site de meteorologia para dados reais.",
+      "Tempo é complicado demais para prever direto! 🌧️ Recomendo usar um app de previsão do tempo.",
+      "Clima é sempre uma surpresa, não é? ☀️ Qual tipo de tempo você prefere?",
+      "Não tenho dados meteorológicos em tempo real, mas espero que o tempo aí esteja bom! 🌈"
+    ]);
+
+  // Motivação e bem-estar
+  if (/\b(motivacao|me anima|me motiva|desanimado|triste|feliz|alegre|deprimido|ansioso|estressado|cansado)\b/.test(pSemAcento))
+    return pick([
+      "Você é absolutamente incrível! 💪 Nunca desista dos seus sonhos, cada passo conta!",
+      "A vida tem seus altos e baixos, mas o importante é nunca perder a esperança! 🌟 Você consegue!",
+      "Fico feliz em te ver! Lembre-se: você é capaz de muito mais do que imagina! 🙌",
+      "Cada dia é uma nova oportunidade! 🌅 Aproveita ao máximo!",
+      "Às vezes a gente se sente desanimado, mas saiba que você é valioso! ✨ Tudo passa!"
+    ]);
+
+  // Comida e receitas
+  if (/\b(comida|receita|cozinha|preparar|fazer|pizza|bolo|salgado|doce|almoço|jantar|comer|alimento|gastronomia|culinaria)\b/.test(pSemAcento))
+    return pick([
+      "Culinária é uma arte! 👨‍🍳 Qual é seu prato favorito? Você gosta de cozinhar?",
+      "Que delícia! Tem uma receita especial que você gostaria de aprender? 🍴",
+      "Comida caseira é sempre a melhor! 😋 Qual tipo de cozinha você mais gosta?",
+      "Adorei falar sobre gastronomia! 🍽️ Você prefere cozinha brasileira, italiana, japonesa...?",
+      "Recipes são incríveis! Quer sugestões de pratos fáceis e saborosos? 🥘"
+    ]);
+
+  // Esportes
+  if (/\b(esporte|futebol|basquete|tenis|volei|natacao|corrida|academia|musculacao|exercicio|treino|fitness|maratona|surf)\b/.test(pSemAcento))
+    return pick([
+      "Esporte é saúde! ⚽ Qual é o seu esporte favorito ou qual você gostaria de praticar?",
+      "Que legal! Você treina regularmente? 💪 Qual é sua rotina de exercícios?",
+      "Fitness é uma jornada incrível! 🏋️ Qual é seu objetivo com os treinos?",
+      "Adorei! Qual time você torce ou qual esporte você acompanha? 🏆",
+      "Que massa! Você prefere esportes de equipe ou individuais? 🎯"
+    ]);
+
+  // Música
+  if (/\b(musica|banda|cantor|artista|ouvir|podcast|album|playlist|som|melodia|ritmo|rock|pop|sertanejo|funk|rap|forró)\b/.test(pSemAcento))
+    return pick([
+      "Música é a trilha sonora da vida! 🎵 Qual é seu gênero favorito?",
+      "Que top! Qual artista ou banda você mais curte? 🎸",
+      "Boa escolha! Você tem alguma playlist que ouve sempre? 🎧",
+      "Música toca o coração! 🎹 Qual é sua música favorita no momento?",
+      "Adorei conversar sobre música! 🎤 Você tem algum artista que te inspira?"
+    ]);
+
+  // Filmes e séries
+  if (/\b(filme|serie|netflix|amazon|tv|cinema|ator|atriz|blockbuster|documentario|cartoon|anime|marvel|drama|acao|romance|terror)\b/.test(pSemAcento))
+    return pick([
+      "Cinema é incrível! 🍿 Qual é seu filme favorito de todos os tempos?",
+      "Que bom gosto! Qual série você está maratonando agora? 📺",
+      "Que maneiro! Você prefere filmes de ação, drama, comédia ou terror? 🎬",
+      "Adorei! Qual é o seu ator ou atriz favorito? ⭐",
+      "Séries são viciantes! 😄 Recomenda alguma que você tenha gostado recentemente?"
+    ]);
+
+  // Viagens
+  if (/\b(viagem|viajar|turismo|destino|praia|montanha|hotel|passagem|ferias|excursao|passeio|lugar|cidade|pais|continente)\b/.test(pSemAcento))
+    return pick([
+      "Viagem é sempre uma aventura! ✈️ Qual destino você sonha em conhecer?",
+      "Que maneiro! Você prefere praias, montanhas ou cidades? 🏖️",
+      "Que bacana! Qual foi a viagem mais legal que você já fez? 🗺️",
+      "Turismo abre a mente! 🌍 Qual continente você gostaria de explorar?",
+      "Férias são sagradas! 😎 Você tem um destino em mente para a próxima?"
+    ]);
+
+  // Relacionamentos
+  if (/\b(amor|namorado|namorada|relacionamento|amigo|amiga|familia|mae|pai|irmaos|amizade|casal|solteiro)\b/.test(pSemAcento))
+    return pick([
+      "Relacionamentos são complexos e bonitos! ❤️ Quer conversar sobre isso?",
+      "Amizade é um tesouro precioso! 👫 Você tem um melhor amigo que te apoia sempre?",
+      "Família é importante! 👨‍👩‍👧‍👦 Como estão seus relacionamentos?",
+      "O amor é a força mais poderosa! 💕 Quer compartilhar algo comigo?",
+      "Relacionamentos requerem carinho e compreensão! 🤝 Em que posso ajudar?"
+    ]);
+
+  // Saúde
+  if (/\b(saude|doenca|medico|hospital|medicamento|vitamina|dieta|saude mental|depressao|ansiedade|exercicio|sono)\b/.test(pSemAcento))
+    return pick([
+      "Saúde é riqueza! 💚 Como você está se cuidando?",
+      "Bem-estar é importante! 🧘 Você pratica alguma atividade que te relaxa?",
+      "Lembre-se: dormir bem, comer bem e se exercitar são fundamentais! 😴",
+      "Se tem algo te preocupando, conversa com um profissional! 🏥 Eu estou aqui para ouvir também.",
+      "Cuide-se! Saúde mental é tão importante quanto saúde física! 🧠❤️"
+    ]);
+
+  // Educação
+  if (/\b(estudo|estudar|escola|faculdade|universidade|aprendizado|livro|ler|leitura|professor|aula|prova|materia|curso)\b/.test(pSemAcento))
+    return pick([
+      "Educação abre portas! 📚 Qual é sua área de estudo ou interesse?",
+      "Aprender algo novo sempre é enriquecedor! 🎓 Qual assunto te fascina?",
+      "Qual livro você está lendo ou gostaria de ler? 📖",
+      "Estudar pode ser divertido! 🧠 Qual é seu estilo de aprendizado preferido?",
+      "Conhecimento é poder! 💡 Qual curso você gostaria de fazer?"
+    ]);
+
+  // Padrão geral - resposta inteligente para qualquer tema
+  return pick([
+    "Que interessante! 🤔 Você poderia me explicar mais sobre isso? Adoraria entender melhor!",
